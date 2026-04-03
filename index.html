@@ -1,0 +1,526 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ink:#1a1208;--parchment:#f5edd6;--parchment2:#ede0c0;--gold:#c9922a;--gold2:#e8b84b;
+  --red:#c0392b;--green:#1e6b3c;--blue:#1a3a5c;--shadow:rgba(0,0,0,0.35);
+  --stamp-solved:#1e6b3c;--stamp-wrong:#c0392b;
+}
+body{font-family:'Crimson Pro',serif;background:var(--ink);min-height:100vh;overflow-x:hidden}
+
+/* NOISE TEXTURE OVERLAY */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");opacity:.4;pointer-events:none;z-index:9999}
+
+.screen{display:none;animation:fadeIn .5s ease}
+.screen.active{display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:20px}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── LOBBY ── */
+#lobby{background:radial-gradient(ellipse at 50% 0%,#2a1f0a 0%,var(--ink) 70%);position:relative;overflow:hidden}
+#lobby::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+
+.bureau-header{text-align:center;margin-top:28px;position:relative}
+.bureau-title{font-family:'Playfair Display',serif;font-size:clamp(20px,4vw,32px);color:var(--gold2);letter-spacing:2px;text-shadow:0 2px 12px rgba(201,146,42,.4)}
+.bureau-sub{font-family:'Space Mono',monospace;font-size:11px;color:#8a7a5a;letter-spacing:4px;text-transform:uppercase;margin-top:4px}
+.badge-strip{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:10px}
+.badge-icon{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#7a5515);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 2px 10px rgba(201,146,42,.5);border:2px solid var(--gold2)}
+.badge-text{font-family:'Space Mono',monospace;font-size:10px;color:var(--gold);letter-spacing:1px}
+
+.owl-intro{background:rgba(201,146,42,.08);border:1px solid rgba(201,146,42,.2);border-radius:2px;padding:14px 20px;margin:16px auto;max-width:560px;width:90%;position:relative;font-size:15px;color:#d4c5a0;line-height:1.6;font-style:italic}
+.owl-intro::before{content:'🦉';font-size:28px;position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:var(--ink);padding:0 8px}
+.owl-intro em{color:var(--gold2);font-style:normal;font-weight:600}
+
+.files-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:600px;width:90%;margin:20px auto}
+.case-file{background:linear-gradient(145deg,#e8d9b0,#d4c080);border-radius:2px;padding:16px 12px 14px;cursor:pointer;position:relative;transition:transform .2s,box-shadow .2s;box-shadow:3px 3px 0 #8a7a40,6px 6px 12px rgba(0,0,0,.4);border-top:4px solid var(--gold)}
+.case-file:hover{transform:translateY(-4px) rotate(-1deg);box-shadow:4px 8px 0 #8a7a40,8px 14px 20px rgba(0,0,0,.5)}
+.case-file.solved{border-top:4px solid var(--stamp-solved);cursor:default;opacity:.8}
+.case-file.solved:hover{transform:none}
+.case-file-num{font-family:'Space Mono',monospace;font-size:10px;color:#6b5a30;letter-spacing:2px;margin-bottom:6px}
+.case-file-qmark{font-size:40px;text-align:center;display:block;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+.case-file-label{font-family:'Space Mono',monospace;font-size:9px;color:#5a4a20;text-align:center;margin-top:4px;text-transform:uppercase;letter-spacing:1px}
+.case-file-stars{text-align:center;font-size:12px;margin-top:4px;min-height:16px}
+.solved-stamp{position:absolute;top:4px;right:4px;background:var(--stamp-solved);color:#fff;font-family:'Space Mono',monospace;font-size:7px;padding:2px 5px;border-radius:1px;transform:rotate(8deg);letter-spacing:1px}
+
+.star-bar{font-family:'Space Mono',monospace;font-size:11px;color:var(--gold);text-align:center;margin-top:4px;letter-spacing:1px}
+
+/* ── CLUE BOARD ── */
+#clue-board{background:linear-gradient(160deg,#1c1408 0%,#0f0c06 100%);align-items:stretch}
+.board-inner{max-width:680px;width:100%;margin:0 auto;padding:16px}
+.cork-board{background:linear-gradient(135deg,#8b6914 0%,#a07c20 40%,#7a5c10 100%);border-radius:4px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.1);border:3px solid #5a4010;position:relative}
+.cork-board::before{content:'';position:absolute;inset:6px;border:1px dashed rgba(255,255,255,.1);border-radius:2px;pointer-events:none}
+.case-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.case-title{font-family:'Playfair Display',serif;color:var(--parchment);font-size:20px;text-shadow:1px 1px 3px rgba(0,0,0,.5)}
+.case-num-badge{background:var(--ink);color:var(--gold);font-family:'Space Mono',monospace;font-size:11px;padding:4px 10px;border-radius:1px;border:1px solid var(--gold)}
+
+.clues-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.clue-card{background:var(--parchment);border-radius:2px;padding:14px;box-shadow:2px 3px 0 rgba(0,0,0,.3),1px 1px 4px rgba(0,0,0,.2);position:relative;cursor:pointer;transition:transform .15s;transform:rotate(var(--rot,0deg))}
+.clue-card:hover{transform:rotate(var(--rot,0deg)) scale(1.03)}
+.clue-card::before{content:'📌';position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:18px}
+.clue-label{font-family:'Space Mono',monospace;font-size:9px;color:#8a6030;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;border-bottom:1px solid #d4c080;padding-bottom:4px}
+.clue-content{font-size:14px;color:var(--ink);line-height:1.5;min-height:50px;display:flex;align-items:center;justify-content:center;text-align:center}
+.clue-emoji{font-size:36px;display:block;text-align:center;margin-bottom:6px}
+.voice-btn{background:var(--blue);color:#fff;border:none;padding:8px 16px;border-radius:1px;cursor:pointer;font-family:'Space Mono',monospace;font-size:11px;width:100%;transition:background .15s}
+.voice-btn:hover{background:#2a5a8c}
+.voice-btn.playing{background:var(--red);animation:pulse .6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+
+.verdict-btn{background:linear-gradient(135deg,var(--gold),#a07015);color:var(--ink);border:none;padding:14px 40px;font-family:'Playfair Display',serif;font-size:17px;cursor:pointer;border-radius:1px;margin:18px auto 0;display:block;box-shadow:3px 3px 0 #5a4010;transition:transform .1s,box-shadow .1s;letter-spacing:1px}
+.verdict-btn:hover{transform:translateY(-2px);box-shadow:3px 5px 0 #5a4010}
+.verdict-btn:active{transform:translateY(1px);box-shadow:1px 1px 0 #5a4010}
+
+/* ── VERDICT WHEEL ── */
+#verdict-screen{background:radial-gradient(ellipse at center,#1a100a,#0a0806);justify-content:center}
+.verdict-inner{max-width:500px;width:90%;text-align:center}
+.verdict-title{font-family:'Playfair Display',serif;color:var(--gold2);font-size:26px;margin-bottom:6px}
+.verdict-sub{color:#9a8a6a;font-size:14px;margin-bottom:24px;font-style:italic}
+.stages-list{display:flex;flex-direction:column;gap:10px}
+.stage-btn{background:linear-gradient(135deg,#2a1f0a,#1a1208);border:1px solid rgba(201,146,42,.3);color:var(--parchment);padding:14px 24px;font-family:'Playfair Display',serif;font-size:18px;cursor:pointer;border-radius:2px;transition:all .2s;position:relative;overflow:hidden}
+.stage-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(201,146,42,.15),transparent);opacity:0;transition:opacity .2s}
+.stage-btn:hover{border-color:var(--gold2);color:var(--gold2)}
+.stage-btn:hover::before{opacity:1}
+.stage-btn .stage-emoji{margin-right:12px;font-size:20px}
+
+/* ── RESULT ── */
+#result-screen{background:radial-gradient(ellipse at 50% 0%,#0e1a0a 0%,#060a05 100%);justify-content:center}
+#result-screen.wrong-bg{background:radial-gradient(ellipse at 50% 0%,#1a0a0a 0%,#0a0606 100%)}
+.result-inner{max-width:520px;width:90%;text-align:center}
+.stamp-wrap{margin:20px 0}
+.stamp{display:inline-block;font-family:'Space Mono',monospace;font-size:28px;font-weight:700;padding:12px 30px;border:4px solid var(--stamp-solved);color:var(--stamp-solved);transform:rotate(-6deg);letter-spacing:4px;box-shadow:0 0 20px rgba(30,107,60,.3);animation:stampIn .4s cubic-bezier(.34,1.56,.64,1)}
+.stamp.wrong-stamp{border-color:var(--stamp-wrong);color:var(--stamp-wrong);box-shadow:0 0 20px rgba(192,57,43,.3)}
+@keyframes stampIn{from{transform:rotate(-6deg) scale(2);opacity:0}to{transform:rotate(-6deg) scale(1);opacity:1}}
+.revealed-char{font-size:70px;margin:10px 0;animation:bounceIn .5s .3s both cubic-bezier(.34,1.56,.64,1)}
+@keyframes bounceIn{from{transform:scale(0)}to{transform:scale(1)}}
+.char-name{font-family:'Playfair Display',serif;font-size:24px;color:var(--gold2);margin-bottom:4px}
+.char-quote{font-style:italic;color:#9a8a6a;font-size:15px;margin-bottom:16px}
+.fact-card{background:var(--parchment);border-radius:2px;padding:16px 20px;text-align:left;box-shadow:3px 3px 0 #8a7a40;margin-bottom:20px}
+.fact-card-title{font-family:'Space Mono',monospace;font-size:10px;color:#6b5a30;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;border-bottom:1px solid #d4c080;padding-bottom:6px}
+.fact-item{font-size:14px;color:var(--ink);margin-bottom:7px;display:flex;gap:8px;line-height:1.5}
+.fact-item::before{content:'▸';color:var(--gold);flex-shrink:0}
+.hint-box{background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.3);border-radius:2px;padding:14px;margin-bottom:16px;font-size:14px;color:#e07060;line-height:1.6}
+.hint-clues{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;justify-content:center}
+.hint-clue{background:rgba(192,57,43,.15);border:1px solid rgba(192,57,43,.4);border-radius:1px;padding:4px 10px;font-family:'Space Mono',monospace;font-size:10px;color:#e07060}
+.next-btn{background:linear-gradient(135deg,var(--gold),#a07015);color:var(--ink);border:none;padding:12px 36px;font-family:'Playfair Display',serif;font-size:17px;cursor:pointer;border-radius:1px;box-shadow:3px 3px 0 #5a4010;transition:transform .1s}
+.next-btn:hover{transform:translateY(-2px)}
+.retry-btn{background:transparent;border:1px solid var(--red);color:var(--red);padding:10px 30px;font-family:'Playfair Display',serif;font-size:16px;cursor:pointer;border-radius:1px;transition:all .2s}
+.retry-btn:hover{background:rgba(192,57,43,.1)}
+
+/* ── FINAL ── */
+#final-screen{background:radial-gradient(ellipse at 50% 20%,#1a1208,#050402);justify-content:center}
+.final-inner{max-width:560px;width:90%;text-align:center}
+.trophy{font-size:72px;animation:float 2s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.final-title{font-family:'Playfair Display',serif;font-size:30px;color:var(--gold2);margin:16px 0 8px;text-shadow:0 0 20px rgba(232,184,75,.4)}
+.final-sub{color:#9a8a6a;font-size:15px;margin-bottom:24px;line-height:1.6}
+.score-display{background:linear-gradient(135deg,#1a1208,#2a1f0a);border:1px solid rgba(201,146,42,.4);border-radius:2px;padding:20px;margin-bottom:20px}
+.score-num{font-family:'Playfair Display',serif;font-size:48px;color:var(--gold2);text-shadow:0 0 20px rgba(232,184,75,.5)}
+.score-label{font-family:'Space Mono',monospace;font-size:10px;color:#8a7a5a;letter-spacing:3px;text-transform:uppercase;margin-top:4px}
+.badges-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:20px}
+.earned-badge{background:linear-gradient(135deg,var(--gold),#7a5515);border-radius:50%;width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 2px 10px rgba(201,146,42,.5);animation:popIn .4s cubic-bezier(.34,1.56,.64,1) var(--d,0s) both}
+@keyframes popIn{from{transform:scale(0)}to{transform:scale(1)}}
+.play-again-btn{background:linear-gradient(135deg,var(--gold),#a07015);color:var(--ink);border:none;padding:14px 44px;font-family:'Playfair Display',serif;font-size:18px;cursor:pointer;border-radius:1px;box-shadow:3px 3px 0 #5a4010;transition:transform .1s,box-shadow .1s}
+.play-again-btn:hover{transform:translateY(-2px);box-shadow:3px 5px 0 #5a4010}
+
+/* CONFETTI */
+.confetti-wrap{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:1000}
+.confetti-piece{position:absolute;width:8px;height:8px;top:-10px;animation:confettiFall linear forwards}
+@keyframes confettiFall{to{transform:translateY(110vh) rotate(720deg);opacity:0}}
+
+/* PROGRESS BAR */
+.progress-bar{display:flex;gap:6px;justify-content:center;margin:12px 0}
+.progress-dot{width:10px;height:10px;border-radius:50%;background:rgba(201,146,42,.2);border:1px solid rgba(201,146,42,.4);transition:all .3s}
+.progress-dot.done{background:var(--gold);box-shadow:0 0 6px rgba(201,146,42,.6)}
+.progress-dot.current{background:var(--gold2);box-shadow:0 0 10px rgba(232,184,75,.8);animation:glow .8s infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 6px rgba(232,184,75,.6)}50%{box-shadow:0 0 14px rgba(232,184,75,.9)}}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ LOBBY ══════════════ -->
+<div id="lobby" class="screen active">
+  <div class="bureau-header">
+    <div class="bureau-title">🔍 Life Stage Investigation Bureau</div>
+    <div class="bureau-sub">Department of Biological Sciences · Est. Grade VII</div>
+    <div class="badge-strip">
+      <div class="badge-icon">🕵️</div>
+      <div>
+        <div class="badge-text">JUNIOR DETECTIVE</div>
+        <div class="star-bar" id="lobby-stars">⭐ 0 / 18 Stars</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="owl-intro">
+    Welcome, Detective! Six mysterious cases have landed on your desk. Each file hides a person at an unknown stage of life. Study the clues — silhouette, voice, behaviour, body facts — and crack every case. The final case is the most complex of all. <em>Can you solve it?</em>
+  </div>
+
+  <div class="files-grid" id="files-grid"></div>
+</div>
+
+<!-- ══════════════ CLUE BOARD ══════════════ -->
+<div id="clue-board" class="screen">
+  <div class="board-inner">
+    <div class="progress-bar" id="progress-bar"></div>
+    <div class="cork-board">
+      <div class="case-header">
+        <div class="case-title" id="board-title">Case File #1</div>
+        <div class="case-num-badge" id="board-badge">CLASSIFIED</div>
+      </div>
+      <div class="clues-grid" id="clues-grid"></div>
+      <button class="verdict-btn" onclick="goVerdict()">Make My Verdict →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ VERDICT ══════════════ -->
+<div id="verdict-screen" class="screen">
+  <div class="verdict-inner">
+    <div class="verdict-title">🔎 The Verdict</div>
+    <div class="verdict-sub" id="verdict-hint-text">Study your clues carefully, detective...</div>
+    <div class="progress-bar" id="progress-bar-v"></div>
+    <div class="stages-list" id="stages-list"></div>
+  </div>
+</div>
+
+<!-- ══════════════ RESULT ══════════════ -->
+<div id="result-screen" class="screen">
+  <div class="result-inner" id="result-inner">
+  </div>
+</div>
+
+<!-- ══════════════ FINAL ══════════════ -->
+<div id="final-screen" class="screen">
+  <div class="final-inner">
+    <div class="trophy">🏆</div>
+    <div class="final-title">All Cases Solved!</div>
+    <div class="final-sub" id="final-sub"></div>
+    <div class="score-display">
+      <div class="score-num" id="final-score">0</div>
+      <div class="score-label">Stars Collected</div>
+    </div>
+    <div class="badges-row" id="badges-row"></div>
+    <button class="play-again-btn" onclick="resetGame()">🔍 Investigate Again</button>
+  </div>
+</div>
+
+<div class="confetti-wrap" id="confetti-wrap"></div>
+
+<script>
+const CASES = [
+  {
+    id:1, stage:'Infancy',
+    emoji:'👶', name:'Baby Sam', quote:'"Goo goo gaa gaa!"',
+    clues:[
+      {label:'Silhouette',type:'emoji',content:'👶',desc:'Tiny, round head, chubby arms and legs — cannot stand alone'},
+      {label:'Voice Sample',type:'voice',content:'🎵',voiceText:'Waaah! Waaa! Goo goo...', desc:'Crying, cooing and babbling sounds'},
+      {label:'Behaviour',type:'emoji',content:'😴',desc:'Sleeps up to 18 hours a day. Needs constant care.'},
+      {label:'Body Fact',type:'fact',content:'📋',desc:'Weight has doubled since birth. Cannot walk yet. Brain growing rapidly.'}
+    ],
+    facts:['Infancy spans from birth to around 2 years of age.','Babies sleep 14–18 hours a day as the brain develops rapidly.','All movement is reflexive at first — grasping, suckling, blinking.']
+  },
+  {
+    id:2, stage:'Childhood',
+    emoji:'🧒', name:'Priya aged 7', quote:'"Can we play one more game, please?"',
+    clues:[
+      {label:'Silhouette',type:'emoji',content:'🧒',desc:'Taller and slimmer than before. Active, energetic posture.'},
+      {label:'Voice Sample',type:'voice',content:'🎵',voiceText:'Are we there yet? I want to play!', desc:'Clear, high-pitched child\'s voice with lots of energy'},
+      {label:'Behaviour',type:'emoji',content:'🏃',desc:'Loves running, drawing and asking endless questions.'},
+      {label:'Body Fact',type:'fact',content:'📋',desc:'Grows about 5–6 cm per year. Baby teeth falling out. Learning and memory expanding fast.'}
+    ],
+    facts:['Childhood spans roughly ages 2–10.','This is the prime period for learning language, social skills and motor abilities.','Growth is steady but not as dramatic as infancy or adolescence.']
+  },
+  {
+    id:3, stage:'Adolescence',
+    emoji:'🧑', name:'Alex aged 14', quote:'"I don\'t know why I feel this way sometimes."',
+    clues:[
+      {label:'Silhouette',type:'emoji',content:'🧑',desc:'Height spurt visible. Body shape shifting. May have pimples.'},
+      {label:'Voice Sample',type:'voice',content:'🎵',voiceText:'I... uh... my voice keeps cracking!', desc:'Voice cracking between high and low pitch'},
+      {label:'Behaviour',type:'emoji',content:'🎭',desc:'Strong emotions, mood swings, curious about identity and the world.'},
+      {label:'Body Fact',type:'fact',content:'📋',desc:'Height increased 8 cm this year. Hormones actively changing the body. Developing secondary sexual characteristics.'},
+      {label:'Emotional Clue',type:'emoji',content:'🌀',desc:'Feels misunderstood sometimes. Very creative and full of new ideas.'},
+      {label:'Physical Change',type:'fact',content:'🔬',desc:'Voice box growing. Hair appearing in new areas. Body shape transforming rapidly.'}
+    ],
+    facts:['Adolescence is the most complex life stage — physical, emotional and social changes all happen at once.','It typically runs from age 10 to 19 and marks the transition to adulthood.','Changes are driven by hormones released by the brain and glands.']
+  },
+  {
+    id:4, stage:'Adulthood',
+    emoji:'🧑‍💼', name:'Dr. Meera, age 32', quote:'"I have a meeting in five minutes!"',
+    clues:[
+      {label:'Silhouette',type:'emoji',content:'🧑‍💼',desc:'Fully grown adult frame. Confident, upright posture.'},
+      {label:'Voice Sample',type:'voice',content:'🎵',voiceText:'Good morning, let\'s begin the presentation.', desc:'Stable, clear adult voice — no cracking, no childlike pitch'},
+      {label:'Behaviour',type:'emoji',content:'💼',desc:'Goes to work, manages responsibilities, makes independent decisions.'},
+      {label:'Body Fact',type:'fact',content:'📋',desc:'Height has been stable for over 10 years. Body fully developed. Capable of reproduction.'}
+    ],
+    facts:['Adulthood begins around age 18–20 when development is mostly complete.','Adults have stable hormones compared to adolescents.','This is the longest life stage — spanning decades of work, relationships and responsibility.']
+  },
+  {
+    id:5, stage:'Old Age',
+    emoji:'👴', name:'Grandpa Rajan, age 72', quote:'"Back in my day, things were different!"',
+    clues:[
+      {label:'Silhouette',type:'emoji',content:'👴',desc:'Slightly shorter than before — spine compressing with age. Hair grey or white.'},
+      {label:'Voice Sample',type:'voice',content:'🎵',voiceText:'Let me tell you about the old days...', desc:'Slower, deeper, slightly raspy voice — calm and measured'},
+      {label:'Behaviour',type:'emoji',content:'♟️',desc:'Enjoys slower activities — reading, chess, sharing wisdom with younger generations.'},
+      {label:'Body Fact',type:'fact',content:'📋',desc:'Bone density decreasing. Reaction time slower. Memory for recent events may fade but long-term memories remain sharp.'}
+    ],
+    facts:['Old age generally begins around 60–65 years.','The body gradually slows — metabolism, healing and reaction times all decrease.','Wisdom and long-term memory often remain strong even as the body ages.']
+  },
+  {
+    id:6, stage:'Infancy',
+    emoji:'🍼', name:'Baby Rohan, 8 months', quote:'"(blows raspberry)"',
+    clues:[
+      {label:'Silhouette',type:'emoji',content:'🍼',desc:'Tiny frame, very large head relative to body size.'},
+      {label:'Voice Sample',type:'voice',content:'🎵',voiceText:'Babababa... mamamama...', desc:'Babbling — repeating syllables, learning sound patterns'},
+      {label:'Behaviour',type:'emoji',content:'🌙',desc:'Just learned to sit up! Fascinated by bright colours and faces.'},
+      {label:'Body Fact',type:'fact',content:'📋',desc:'Has grown 15 cm since birth. First tooth appeared last week. Recognises family faces.'}
+    ],
+    facts:['Early infancy is a period of the fastest growth the human body ever experiences.','The brain makes over a million new connections per second in the first few years.','Every new sensation — touch, taste, sound — is a first-time experience.']
+  }
+];
+
+const LIFE_STAGES = ['Infancy','Childhood','Adolescence','Adulthood','Old Age'];
+const STAGE_EMOJIS = {'Infancy':'👶','Childhood':'🧒','Adolescence':'🧑','Adulthood':'🧑‍💼','Old Age':'👴'};
+
+let gameState = {
+  currentCase: 0,
+  scores: new Array(6).fill(0),
+  solved: new Array(6).fill(false),
+  attempts: new Array(6).fill(0),
+  order: [0,1,3,4,2,5]
+};
+
+function getCase(idx){ return CASES[gameState.order[idx]]; }
+
+// ── BUILD LOBBY ──
+function buildLobby(){
+  const grid = document.getElementById('files-grid');
+  grid.innerHTML = '';
+  for(let i=0;i<6;i++){
+    const c = getCase(i);
+    const solved = gameState.solved[i];
+    const stars = gameState.scores[i];
+    const div = document.createElement('div');
+    div.className = 'case-file' + (solved?' solved':'');
+    div.innerHTML = `
+      <div class="case-file-num">CASE #${String(i+1).padStart(2,'0')}</div>
+      <span class="case-file-qmark">${solved ? c.emoji : '❓'}</span>
+      <div class="case-file-label">${solved ? c.stage : 'Unknown'}</div>
+      <div class="case-file-stars">${solved ? '⭐'.repeat(stars) : ''}</div>
+      ${solved ? '<div class="solved-stamp">SOLVED</div>' : ''}
+    `;
+    if(!solved) div.onclick = ()=>startCase(i);
+    grid.appendChild(div);
+  }
+  const total = gameState.scores.reduce((a,b)=>a+b,0);
+  document.getElementById('lobby-stars').textContent = `⭐ ${total} / 18 Stars`;
+  if(gameState.solved.every(v=>v)) setTimeout(showFinal,400);
+}
+
+// ── START CASE ──
+function startCase(idx){
+  gameState.currentCase = idx;
+  const c = getCase(idx);
+  buildProgressBar('progress-bar');
+  document.getElementById('board-title').textContent = `Case File #${idx+1}${idx===5?' — FINAL CASE':''}`;
+  document.getElementById('board-badge').textContent = idx<5 ? 'CLASSIFIED' : '⚠ FINAL CASE';
+  buildClues(c, idx===2);
+  showScreen('clue-board');
+}
+
+function buildClues(c, isFinal){
+  const grid = document.getElementById('clues-grid');
+  grid.innerHTML = '';
+  const rots = [-2,1.5,-1,2,-1.5,1];
+  const clues = isFinal ? c.clues : c.clues.slice(0,4);
+  clues.forEach((cl,i)=>{
+    const div = document.createElement('div');
+    div.className = 'clue-card';
+    div.style.setProperty('--rot', rots[i%rots.length]+'deg');
+    let inner = `<div class="clue-label">Clue ${i+1}: ${cl.label}</div>`;
+    if(cl.type==='voice'){
+      inner += `<div class="clue-content"><div>
+        <div style="font-size:24px;margin-bottom:8px">🎙️</div>
+        <button class="voice-btn" onclick="playVoice(this,'${cl.voiceText.replace(/'/g,"\\'")}')">▶ Play Voice Sample</button>
+        <div style="font-size:12px;color:#8a6030;margin-top:6px;font-style:italic">${cl.desc}</div>
+      </div></div>`;
+    } else {
+      inner += `<div class="clue-content"><div>
+        <span class="clue-emoji">${cl.content}</span>
+        <div style="font-size:13px;color:#4a3a1a;line-height:1.4">${cl.desc}</div>
+      </div></div>`;
+    }
+    div.innerHTML = inner;
+    grid.appendChild(div);
+  });
+  if(isFinal) grid.style.gridTemplateColumns = 'repeat(3,1fr)';
+  else grid.style.gridTemplateColumns = '1fr 1fr';
+}
+
+let voiceTimeout;
+function playVoice(btn, text){
+  clearTimeout(voiceTimeout);
+  document.querySelectorAll('.voice-btn').forEach(b=>b.classList.remove('playing'));
+  btn.classList.add('playing');
+  btn.textContent = '🔊 '+text;
+  voiceTimeout = setTimeout(()=>{
+    btn.classList.remove('playing');
+    btn.textContent = '▶ Play Voice Sample';
+  }, 2500);
+}
+
+// ── VERDICT SCREEN ──
+function goVerdict(){
+  const idx = gameState.currentCase;
+  buildProgressBar('progress-bar-v');
+  const c = getCase(idx);
+  const hint = idx===2 
+    ? 'This is the most complex case of all — look at ALL six clues carefully.'
+    : 'Which life stage matches all four clues?';
+  document.getElementById('verdict-hint-text').textContent = hint;
+  const list = document.getElementById('stages-list');
+  list.innerHTML = '';
+  LIFE_STAGES.forEach(stage=>{
+    const btn = document.createElement('button');
+    btn.className = 'stage-btn';
+    btn.innerHTML = `<span class="stage-emoji">${STAGE_EMOJIS[stage]}</span>${stage}`;
+    btn.onclick = ()=>checkAnswer(stage);
+    list.appendChild(btn);
+  });
+  showScreen('verdict-screen');
+}
+
+// ── CHECK ANSWER ──
+function checkAnswer(chosen){
+  const idx = gameState.currentCase;
+  const c = getCase(idx);
+  gameState.attempts[idx]++;
+  const correct = chosen === c.stage;
+  if(correct){
+    const stars = gameState.attempts[idx]===1 ? 3 : gameState.attempts[idx]===2 ? 2 : 1;
+    gameState.scores[idx] = stars;
+    gameState.solved[idx] = true;
+    showResult(true, c, stars);
+  } else {
+    showResult(false, c, 0);
+  }
+}
+
+// ── SHOW RESULT ──
+function showResult(correct, c, stars){
+  const screen = document.getElementById('result-screen');
+  const inner = document.getElementById('result-inner');
+  screen.className = 'screen' + (correct ? '' : ' wrong-bg');
+  if(correct){
+    fireConfetti();
+    inner.innerHTML = `
+      <div style="padding-top:20px">
+        <div class="stamp-wrap"><div class="stamp">CASE SOLVED</div></div>
+        <div class="revealed-char">${c.emoji}</div>
+        <div class="char-name">${c.name}</div>
+        <div class="char-quote">${c.quote}</div>
+        <div style="font-size:22px;margin:8px 0">${'⭐'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
+        <div class="fact-card">
+          <div class="fact-card-title">📁 Case Facts — ${c.stage}</div>
+          ${c.facts.map(f=>`<div class="fact-item">${f}</div>`).join('')}
+        </div>
+        <button class="next-btn" onclick="afterResult()">
+          ${gameState.solved.every(v=>v) ? '🏆 See Final Results' : '→ Next Case'}
+        </button>
+      </div>
+    `;
+  } else {
+    const attempt = gameState.attempts[gameState.currentCase];
+    inner.innerHTML = `
+      <div style="padding-top:30px">
+        <div class="stamp-wrap"><div class="stamp wrong-stamp">NOT QUITE</div></div>
+        <div style="font-size:48px;margin:16px 0">🔍</div>
+        <div class="hint-box">
+          <strong>The clues point elsewhere, Detective.</strong><br>
+          ${attempt===1 ? 'Look again — pay attention to the voice sample and body facts.' : 'Hint: Focus on the <em>combination</em> of all clues together.'}
+          <div class="hint-clues">
+            ${getCase(gameState.currentCase).clues.slice(0,4).map(cl=>`<span class="hint-clue">${cl.label} ↺</span>`).join('')}
+          </div>
+        </div>
+        <button class="retry-btn" onclick="goVerdict()">🔄 Try Again</button>
+        &nbsp;
+        <button class="next-btn" style="margin-top:10px" onclick="startCase(${gameState.currentCase})">← Review Clues</button>
+      </div>
+    `;
+  }
+  showScreen('result-screen');
+}
+
+function afterResult(){
+  buildLobby();
+  if(!gameState.solved.every(v=>v)) showScreen('lobby');
+}
+
+// ── FINAL SCREEN ──
+function showFinal(){
+  const total = gameState.scores.reduce((a,b)=>a+b,0);
+  const rank = total>=15 ? 'Master Detective 🏆' : total>=10 ? 'Senior Detective ⭐⭐⭐' : 'Junior Detective ⭐⭐';
+  document.getElementById('final-score').textContent = `${total} / 18`;
+  document.getElementById('final-sub').innerHTML = `
+    You cracked all 6 cases and earned the rank of<br>
+    <strong style="color:var(--gold2);font-size:18px">${rank}</strong><br><br>
+    Adolescence — Case #3 — was the hardest of all. Now you know why it's the most fascinating stage in the human journey.
+  `;
+  const row = document.getElementById('badges-row');
+  const badges = ['🔍','📁','⭐','🧬','🕵️','🏅'];
+  row.innerHTML = badges.map((b,i)=>`<div class="earned-badge" style="--d:${i*0.1}s">${b}</div>`).join('');
+  fireConfetti(80);
+  showScreen('final-screen');
+}
+
+// ── PROGRESS BAR ──
+function buildProgressBar(id){
+  const bar = document.getElementById(id);
+  if(!bar) return;
+  bar.innerHTML = '';
+  for(let i=0;i<6;i++){
+    const d = document.createElement('div');
+    d.className = 'progress-dot' + (gameState.solved[i] ? ' done' : i===gameState.currentCase ? ' current' : '');
+    bar.appendChild(d);
+  }
+}
+
+// ── CONFETTI ──
+function fireConfetti(count=50){
+  const wrap = document.getElementById('confetti-wrap');
+  const colors = ['#c9922a','#e8b84b','#1e6b3c','#f5edd6','#c0392b','#1a3a5c'];
+  for(let i=0;i<count;i++){
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.cssText = `left:${Math.random()*100}%;background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${1.5+Math.random()*2}s;animation-delay:${Math.random()*.8}s;
+      border-radius:${Math.random()>.5?'50%':'0'};width:${6+Math.random()*8}px;height:${6+Math.random()*8}px`;
+    wrap.appendChild(p);
+    setTimeout(()=>p.remove(), 4000);
+  }
+}
+
+// ── SCREEN SWITCH ──
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>{s.classList.remove('active')});
+  const s = document.getElementById(id);
+  s.classList.add('active');
+  s.scrollTop = 0;
+  window.scrollTo(0,0);
+}
+
+// ── RESET ──
+function resetGame(){
+  gameState = {currentCase:0,scores:new Array(6).fill(0),solved:new Array(6).fill(false),attempts:new Array(6).fill(0),order:[0,1,3,4,2,5]};
+  buildLobby();
+  showScreen('lobby');
+}
+
+// ── INIT ──
+buildLobby();
+</script>
+</body>
+</html>
